@@ -1,0 +1,28 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17', cache: gradle}
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.19.x', channel: stable, cache: true}
+      - name: Scaffold
+        run: |
+          mkdir -p /tmp/bdkeep
+          cp -r lib assets pubspec.yaml patch_manifest.py /tmp/bdkeep/
+          flutter create --org com.aetheria --project-name bdjobtracker .
+          rm -rf lib assets
+          cp -r /tmp/bdkeep/lib /tmp/bdkeep/assets .
+          cp /tmp/bdkeep/pubspec.yaml /tmp/bdkeep/patch_manifest.py .
+          python3 patch_manifest.py
+      - run: flutter pub get
+      - run: flutter build apk --release --split-per-abi
+      - uses: actions/upload-artifact@v4
+        with: {name: bd-job-tracker-apk, path: 'build/app/outputs/flutter-apk/*.apk', retention-days: 14}
